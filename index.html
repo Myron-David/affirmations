@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Basic page setup: character encoding and mobile-friendly scaling -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF6EF">
+  <!-- These two lines make it feel like an app if you "Add to Home Screen" on iPhone -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>My Affirmations</title>
+
+  <style>
+    /* ============================================================
+       STYLES (the look of the app)
+       Warm, calm colors and big touch-friendly buttons.
+       ============================================================ */
+
+    /* Color palette stored as reusable variables */
+    :root {
+      --bg: #FBF6EF;          /* warm cream background */
+      --card: #FFFFFF;        /* white cards */
+      --ink: #43403B;         /* soft dark brown text */
+      --ink-soft: #8C857C;    /* lighter text for hints */
+      --accent: #C77B58;      /* terracotta - main buttons */
+      --accent-soft: #F5E7DE; /* pale terracotta - highlights */
+      --green: #8BA88E;       /* sage green - secondary buttons */
+      --green-soft: #EAF0EA;  /* pale green */
+      --heart: #D98880;       /* dusty rose for favorites */
+      --shadow: 0 2px 10px rgba(90, 70, 50, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 17px;
+      line-height: 1.5;
+      /* leave room at the bottom for the navigation bar */
+      padding-bottom: 90px;
+      min-height: 100vh;
+    }
+
+    /* App title at the top */
+    header {
+      text-align: center;
+      padding: 22px 16px 6px;
+    }
+    header h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 600;
+      font-size: 24px;
+      letter-spacing: 0.5px;
+    }
+    header p { color: var(--ink-soft); font-size: 14px; }
+
+    main { max-width: 560px; margin: 0 auto; padding: 12px 16px; }
+
+    /* Each "screen" is a section; JavaScript shows one at a time */
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+    /* White rounded cards used everywhere */
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-family: Georgia, serif;
+      font-weight: 600;
+      font-size: 21px;
+      margin-bottom: 10px;
+    }
+
+    .hint { color: var(--ink-soft); font-size: 14px; }
+
+    /* Buttons: big and easy to tap */
+    button {
+      font-family: inherit;
+      font-size: 17px;
+      border: none;
+      border-radius: 16px;
+      padding: 15px 20px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; font-weight: 600; }
+    .btn-primary:disabled { opacity: 0.4; }
+    .btn-secondary { background: var(--green-soft); color: var(--ink); width: 100%; }
+    .btn-ghost { background: transparent; color: var(--accent); padding: 10px; }
+
+    /* Text inputs and dropdowns */
+    textarea, input[type="text"], select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 17px;
+      padding: 14px;
+      border: 2px solid #EDE4D8;
+      border-radius: 14px;
+      background: #FFFDFA;
+      color: var(--ink);
+      outline: none;
+    }
+    textarea:focus, input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: none; min-height: 90px; }
+
+    /* ---------- Questions screen ---------- */
+    .progress-text { text-align: center; color: var(--ink-soft); font-size: 14px; margin-bottom: 8px; }
+    .progress-bar { height: 8px; background: var(--accent-soft); border-radius: 99px; overflow: hidden; margin-bottom: 20px; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s ease; }
+
+    .question-text {
+      font-family: Georgia, serif;
+      font-size: 22px;
+      line-height: 1.4;
+      margin-bottom: 18px;
+    }
+
+    /* Multiple-choice answer buttons */
+    .choice-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: #FFFDFA;
+      border: 2px solid #EDE4D8;
+      color: var(--ink);
+      margin-bottom: 10px;
+      border-radius: 14px;
+    }
+    .choice-btn.selected { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+    .quiz-nav { display: flex; gap: 10px; margin-top: 16px; }
+    .quiz-nav .btn-secondary { width: auto; flex: 1; }
+    .quiz-nav .btn-primary { flex: 2; }
+
+    /* Review screen: tap a card to keep or discard it */
+    .review-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .review-item .mark { font-size: 22px; flex-shrink: 0; }
+    .review-item.discarded { opacity: 0.45; }
+    .review-item.discarded .text { text-decoration: line-through; }
+
+    /* ---------- My Affirmations screen ---------- */
+    .daily-card {
+      background: linear-gradient(135deg, #F5E7DE, #EAF0EA);
+      border-radius: 20px;
+      padding: 22px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .daily-card .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--ink-soft);
+      margin-bottom: 8px;
+    }
+    .daily-card .text { font-family: Georgia, serif; font-size: 21px; line-height: 1.45; }
+
+    .aff-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 14px 14px 14px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 10px;
+    }
+    .aff-item .text { flex: 1; padding-top: 6px; }
+    .aff-item .icon-btn {
+      background: transparent;
+      padding: 8px;
+      font-size: 20px;
+      border-radius: 10px;
+      line-height: 1;
+    }
+    .heart-off { filter: grayscale(1); opacity: 0.4; }
+
+    .add-row { display: flex; gap: 10px; margin-top: 4px; }
+    .add-row input { flex: 1; }
+    .add-row button { background: var(--accent); color: #fff; font-size: 24px; padding: 0 20px; border-radius: 14px; }
+
+    .edit-box textarea { margin-bottom: 8px; }
+    .edit-actions { display: flex; gap: 8px; }
+    .edit-actions button { flex: 1; padding: 10px; font-size: 15px; }
+
+    /* ---------- Listen screen ---------- */
+    .now-playing {
+      background: var(--card);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 26px;
+      margin-bottom: 8px;
+    }
+    .now-playing .text { font-family: Georgia, serif; font-size: 24px; line-height: 1.45; }
+    .play-status { text-align: center; color: var(--ink-soft); font-size: 14px; margin-bottom: 14px; min-height: 20px; }
+
+    .controls { display: flex; gap: 10px; margin-bottom: 16px; }
+    .controls button {
+      flex: 1;
+      font-size: 15px;
+      font-weight: 600;
+      padding: 16px 4px;
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+    }
+    .controls .play { background: var(--accent); color: #fff; flex: 1.4; }
+    .controls button .big { display: block; font-size: 22px; margin-bottom: 2px; }
+
+    .option-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #F1EAE0; }
+    .option-row:last-child { border-bottom: none; }
+    .option-row label { font-size: 16px; }
+    .option-row select { width: auto; max-width: 55%; padding: 10px 12px; font-size: 15px; }
+
+    /* A simple on/off toggle switch for "repeat" */
+    .toggle { position: relative; width: 54px; height: 32px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 100%; height: 100%; position: absolute; margin: 0; cursor: pointer; z-index: 2; }
+    .toggle .slider {
+      position: absolute; inset: 0;
+      background: #E5DCD0; border-radius: 99px; transition: background 0.2s;
+    }
+    .toggle .slider::after {
+      content: ""; position: absolute; top: 4px; left: 4px;
+      width: 24px; height: 24px; background: #fff; border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle input:checked + .slider { background: var(--green); }
+    .toggle input:checked + .slider::after { transform: translateX(22px); }
+
+    /* ---------- Bottom navigation bar ---------- */
+    nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-top: 1px solid #F0E8DC;
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); /* respects iPhone home bar */
+      z-index: 10;
+    }
+    nav button {
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 12px;
+      padding: 6px 18px;
+      border-radius: 12px;
+    }
+    nav button .icon { display: block; font-size: 22px; margin-bottom: 2px; }
+    nav button.active { color: var(--accent); background: var(--accent-soft); }
+
+    /* Little popup message ("toast") for confirmations like "Copied!" */
+    #toast {
+      position: fixed;
+      bottom: 100px; left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 99px;
+      font-size: 15px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      z-index: 20;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    /* Warning banner if the browser can't save data */
+    #storage-warning {
+      display: none;
+      background: #F9E2C9;
+      color: #7A5B2E;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .empty-note { text-align: center; color: var(--ink-soft); padding: 30px 10px; font-size: 16px; }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       PAGE LAYOUT (the skeleton of the app)
+       Three screens live inside <main>. JavaScript shows one
+       at a time and fills them with content.
+       ============================================================ -->
+
+  <header>
+    <h1>My Affirmations</h1>
+    <p>kind words, from you to you</p>
+  </header>
+
+  <main>
+    <!-- Shown only if the browser can't save data -->
+    <div id="storage-warning">
+      ⚠️ This browser can't save data right now (this can happen in private
+      browsing). The app still works, but your affirmations will disappear
+      when you close it.
+    </div>
+
+    <!-- Screen 1: the reflective questions (onboarding) -->
+    <section id="screen-questions" class="screen"></section>
+
+    <!-- Screen 2: my saved affirmations list -->
+    <section id="screen-list" class="screen"></section>
+
+    <!-- Screen 3: listen (text-to-speech player) -->
+    <section id="screen-listen" class="screen"></section>
+  </main>
+
+  <!-- Bottom navigation with three tabs -->
+  <nav>
+    <button id="nav-questions" onclick="setScreen('questions')"><span class="icon">📝</span>Questions</button>
+    <button id="nav-list" onclick="setScreen('list')"><span class="icon">✨</span>My Affirmations</button>
+    <button id="nav-listen" onclick="setScreen('listen')"><span class="icon">🔊</span>Listen</button>
+  </nav>
+
+  <!-- Popup message, e.g. "Copied!" -->
+  <div id="toast"></div>
+
+  <script>
+    /* ============================================================
+       SAVING & LOADING DATA
+       Everything is stored in the browser's localStorage under one
+       key, so it's still here next time you open the app.
+       ============================================================ */
+
+    const STORAGE_KEY = "myAffirmationsApp";
+
+    // Check whether the browser lets us save data at all
+    let storageWorks = true;
+    try {
+      localStorage.setItem("__test__", "1");
+      localStorage.removeItem("__test__");
+    } catch (e) {
+      storageWorks = false;
+    }
+
+    // "state" holds ALL the app's data in one object
+    let state = loadState() || {
+      onboarded: false,   // true after the questions are finished once
+      affirmations: []    // list of { id, text, favorite, source }
+    };
+
+    function loadState() {
+      // Read saved data; if anything goes wrong, start fresh instead of crashing
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveState() {
+      // Write the whole state object back to localStorage
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Saving failed (e.g. private mode) - the app keeps working in memory
+      }
+    }
+
+    // Make user-typed text safe to place inside HTML
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Show a short popup message at the bottom of the screen
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    /* ============================================================
+       THE 20 REFLECTIVE QUESTIONS
+       type "text"   = you type an answer
+       type "choice" = you tap one of several options
+       ============================================================ */
+
+    const QUESTIONS = [
+      { id: "selftalk", type: "choice", text: "When you make a mistake, how do you usually talk to yourself?",
+        options: ["I'm very hard on myself", "A mix of kind and critical", "I'm mostly kind to myself"] },
+      { id: "proud", type: "text", text: "What is one thing about yourself you're genuinely proud of?",
+        placeholder: "e.g. my persistence, how I show up for people" },
+      { id: "fear", type: "text", text: "What fear or doubt would you most like to let go of?",
+        placeholder: "e.g. not being good enough" },
+      { id: "believe", type: "text", text: "What do you WANT to believe about yourself?",
+        placeholder: "e.g. that I am capable and worthy" },
+      { id: "focus", type: "choice", text: "Which area of your life do you most want to work on right now?",
+        options: ["Confidence & self-worth", "Health & energy", "Money & career", "Relationships & love", "Peace & calm"] },
+      { id: "goal", type: "text", text: "What is one big goal you're working toward?",
+        placeholder: "e.g. start my own business" },
+      { id: "morning", type: "choice", text: "How do you want to feel when you wake up each morning?",
+        options: ["Calm and peaceful", "Energized and motivated", "Grateful and content", "Confident and strong"] },
+      { id: "worry", type: "text", text: "Finish this sentence: “I sometimes worry that other people think I am…”",
+        placeholder: "e.g. not smart enough, too much" },
+      { id: "quality", type: "text", text: "What quality do your friends or family appreciate most in you?",
+        placeholder: "e.g. kindness, sense of humor" },
+      { id: "relationships", type: "choice", text: "In your relationships, what do you want more of?",
+        options: ["Deeper connection", "Healthier boundaries", "More patience & forgiveness", "More love for myself first"] },
+      { id: "habit", type: "text", text: "What is one healthy habit you want to strengthen?",
+        placeholder: "e.g. walking every day, sleeping earlier" },
+      { id: "money", type: "choice", text: "Which best describes how you feel about money right now?",
+        options: ["Money stresses me out", "I feel stuck or behind", "I'm okay, but I want more ease", "I feel confident about money"] },
+      { id: "grateful", type: "text", text: "What is something you're grateful for right now?",
+        placeholder: "e.g. my health, my family, this quiet moment" },
+      { id: "nofail", type: "text", text: "If you knew you could not fail, what would you do?",
+        placeholder: "e.g. travel the world, write a book" },
+      { id: "becoming", type: "text", text: "In one or two words: who are you becoming?",
+        placeholder: "e.g. stronger, calmer, braver" },
+      { id: "forgive", type: "text", text: "What do you need to forgive yourself for?",
+        placeholder: "e.g. past mistakes, being too hard on myself" },
+      { id: "peace", type: "text", text: "Where or when do you feel most at peace?",
+        placeholder: "e.g. walking in nature, early mornings with coffee" },
+      { id: "compliment", type: "choice", text: "When someone gives you a compliment, what do you usually do?",
+        options: ["Brush it off or deny it", "Feel awkward, but say thanks", "Accept it happily"] },
+      { id: "worth", type: "choice", text: "Which statement feels most true for you right now?",
+        options: ["I feel like I have to earn my worth", "My worth depends on what others think", "I know I'm worthy — I just want to feel it more"] },
+      { id: "feeling", type: "choice", text: "Pick the feeling you want more of, every single day:",
+        options: ["Joy", "Peace", "Courage", "Love", "Freedom"] }
+    ];
+
+    /* ============================================================
+       TURNING ANSWERS INTO AFFIRMATIONS
+       Templates weave your own words back to you. All are
+       first-person, present tense, and positive.
+       ============================================================ */
+
+    // Tidy up a typed answer so it fits nicely inside a sentence
+    function clean(answer) {
+      if (!answer) return "";
+      let t = answer.trim().replace(/\s+/g, " ");   // remove extra spaces
+      t = t.replace(/[.!?,;]+$/, "");                // remove ending punctuation
+      // remove common starts like "that I..." or "my..." so sentences flow
+      t = t.replace(/^that\s+/i, "");
+      return t;
+    }
+
+    // Capitalize the first letter (for answers used as their own sentence)
+    function cap(text) {
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function generateAffirmations(answers) {
+      const list = [];
+      const add = (text) => { if (text) list.push(text); };
+      const a = {};
+      for (const q of QUESTIONS) a[q.id] = clean(answers[q.id] || "");
+
+      // --- Self-talk (choice) ---
+      if (a.selftalk === QUESTIONS[0].options[0]) add("I speak to myself with patience and kindness, like I would to a dear friend.");
+      else if (a.selftalk === QUESTIONS[0].options[1]) add("More and more, I choose kind words when I talk to myself.");
+      else if (a.selftalk) add("I treat myself with kindness, and it shows in everything I do.");
+
+      // --- Pride (text) ---
+      if (a.proud) add(`I am proud of ${a.proud.replace(/^my\s+/i, "my ")}, and I let that pride lift me.`);
+
+      // --- Fear (text) - flip the fear into its positive opposite ---
+      if (a.fear) {
+        if (/good enough|not enough|inadequa/i.test(a.fear)) {
+          add("I am more than enough, exactly as I am.");
+        } else if (/fail/i.test(a.fear)) {
+          add("Every step I take teaches me something. I move forward with courage.");
+        } else if (/alone|abandon|reject/i.test(a.fear)) {
+          add("I am worthy of love and belonging, and I am never truly alone.");
+        } else {
+          add(`I release ${a.fear.replace(/^(the\s+)?fear\s+of\s+/i, "")}, and I choose calm confidence instead.`);
+        }
+      }
+
+      // --- What you want to believe (text) ---
+      if (a.believe) add(`${cap(a.believe.replace(/^i\s+am\s+/i, "I am "))}. I believe this more deeply every day.`);
+
+      // --- Focus area (choice) ---
+      const focusMap = {
+        "Confidence & self-worth": "I trust myself. My confidence grows quietly stronger every day.",
+        "Health & energy": "My body is my home, and I care for it with love and patience.",
+        "Money & career": "I am building a life of stability and abundance, one choice at a time.",
+        "Relationships & love": "I give love freely, and I am open to receiving it fully.",
+        "Peace & calm": "Calm is my natural state. I return to it with every slow breath."
+      };
+      add(focusMap[a.focus]);
+
+      // --- Big goal (text) ---
+      if (a.goal) add(`My goal is real and reachable: ${a.goal}. I take one step toward it every day.`);
+
+      // --- Morning feeling (choice) ---
+      if (a.morning) add(`Each morning I wake up ${a.morning.toLowerCase()}, ready to meet the day.`);
+
+      // --- Worry about others' opinions (text) ---
+      if (a.worry) add("Other people's opinions do not define me. I know who I am, and that is enough.");
+
+      // --- Quality friends see (text) ---
+      if (a.quality) add(`My ${a.quality.replace(/^my\s+/i, "")} matters. The people I love see it, and I see it too.`);
+
+      // --- Relationships (choice) ---
+      const relMap = {
+        "Deeper connection": "I create deep, honest connection with the people I love.",
+        "Healthier boundaries": "I protect my peace with loving, healthy boundaries.",
+        "More patience & forgiveness": "I bring patience and forgiveness into my relationships, starting with myself.",
+        "More love for myself first": "I love myself first, and all my relationships grow from that love."
+      };
+      add(relMap[a.relationships]);
+
+      // --- Healthy habit (text) ---
+      if (a.habit) add(`${cap(a.habit)} is how I care for myself, and I show up for it gladly.`);
+
+      // --- Money mindset (choice) ---
+      const moneyMap = {
+        "Money stresses me out": "I am safe. I handle money with a calm and clear mind.",
+        "I feel stuck or behind": "Every day I take small, steady steps that grow my freedom.",
+        "I'm okay, but I want more ease": "Money flows through my life with more and more ease.",
+        "I feel confident about money": "I am wise and confident with money, and abundance finds me."
+      };
+      add(moneyMap[a.money]);
+
+      // --- Gratitude (text) ---
+      if (a.grateful) add(`I am grateful for ${a.grateful.replace(/^my\s+/i, "my ")}, and gratitude opens my heart.`);
+
+      // --- If you couldn't fail (text) ---
+      if (a.nofail) add(`Fear does not make my decisions. My dream — ${a.nofail} — is worth pursuing.`);
+
+      // --- Who you're becoming (text) ---
+      if (a.becoming) add(`I am becoming ${a.becoming.toLowerCase().replace(/^more\s+/i, "")}, one day at a time.`);
+
+      // --- Self-forgiveness (text) ---
+      if (a.forgive) add(`I forgive myself for ${a.forgive}. I did the best I could, and I am growing.`);
+
+      // --- Place of peace (text) ---
+      if (a.peace) add(`Peace lives inside me. I can return to ${a.peace.toLowerCase()} in my mind whenever I need to.`);
+
+      // --- Compliments (choice) ---
+      const compMap = {
+        "Brush it off or deny it": "I receive kind words with an open heart. They are true, and I deserve them.",
+        "Feel awkward, but say thanks": "I let kind words land softly. I am allowed to be appreciated.",
+        "Accept it happily": "I welcome love and appreciation — they reflect what is real in me."
+      };
+      add(compMap[a.compliment]);
+
+      // --- Self-worth (choice) - same truth for every answer ---
+      if (a.worth) add("My worth is not something I earn. I am worthy, just as I am.");
+
+      // --- Daily feeling (choice) ---
+      if (a.feeling) add(`I choose ${a.feeling.toLowerCase()} today, and every day.`);
+
+      // --- A few gentle universals, added if we're short of 15 ---
+      const fillers = [
+        "I am exactly where I need to be, and I am still growing.",
+        "I breathe in calm, and I breathe out what I cannot control.",
+        "Today I speak to myself like someone I love.",
+        "Small steps count. I am proud of every one I take.",
+        "I am allowed to rest. Rest makes me stronger."
+      ];
+      for (const f of fillers) {
+        if (list.length >= 18) break;
+        list.push(f);
+      }
+
+      return list.slice(0, 25); // never more than 25
+    }
+
+    /* ============================================================
+       SCREEN NAVIGATION
+       Shows one screen at a time and highlights the active tab.
+       ============================================================ */
+
+    let currentScreen = "questions";
+
+    function setScreen(name) {
+      currentScreen = name;
+      // show the matching section, hide the others
+      for (const s of ["questions", "list", "listen"]) {
+        document.getElementById("screen-" + s).classList.toggle("active", s === name);
+        document.getElementById("nav-" + s).classList.toggle("active", s === name);
+      }
+      // draw the content of the chosen screen
+      if (name === "questions") renderQuestions();
+      if (name === "list") renderList();
+      if (name === "listen") renderListen();
+    }
+
+    /* ============================================================
+       SCREEN 1: QUESTIONS
+       Has four "modes": welcome -> quiz -> review -> done.
+       ============================================================ */
+
+    let quiz = { mode: "welcome", index: 0, answers: {}, generated: [] };
+
+    function renderQuestions() {
+      const el = document.getElementById("screen-questions");
+
+      // If already finished onboarding, offer the "redo" option instead
+      if (state.onboarded && quiz.mode === "welcome") {
+        el.innerHTML = `
+          <div class="card">
+            <h2>Questions complete 🌿</h2>
+            <p class="hint" style="margin-bottom:16px;">You've already created affirmations from your answers.
+            You can retake the questions anytime to generate a fresh set.</p>
+            <button class="btn-secondary" onclick="confirmRedo()">Redo the questions</button>
+          </div>`;
+        return;
+      }
+
+      if (quiz.mode === "welcome") {
+        el.innerHTML = `
+          <div class="card" style="text-align:center; padding:34px 24px;">
+            <h2>Welcome 🌱</h2>
+            <p style="margin-bottom:8px;">I'll ask you ${QUESTIONS.length} gentle questions about how you see yourself,
+            what you hope for, and what you'd like to let go of.</p>
+            <p class="hint" style="margin-bottom:22px;">Your answers become personal affirmations, written in your own words.
+            There are no wrong answers &mdash; take your time.</p>
+            <button class="btn-primary" onclick="startQuiz()">Begin</button>
+          </div>`;
+        return;
+      }
+
+      if (quiz.mode === "quiz") {
+        const q = QUESTIONS[quiz.index];
+        const total = QUESTIONS.length;
+        const answered = quiz.answers[q.id];
+        const pct = Math.round((quiz.index / total) * 100);
+
+        // Build the answer area based on the question type
+        let answerHtml = "";
+        if (q.type === "choice") {
+          answerHtml = q.options.map(opt =>
+            `<button class="choice-btn ${answered === opt ? "selected" : ""}"
+                     onclick="chooseOption('${q.id}', this)">${escapeHtml(opt)}</button>`
+          ).join("");
+        } else {
+          answerHtml = `<textarea id="quiz-text" placeholder="${escapeHtml(q.placeholder || "")}"
+                         oninput="quiz.answers['${q.id}'] = this.value">${escapeHtml(answered || "")}</textarea>`;
+        }
+
+        el.innerHTML = `
+          <p class="progress-text">Question ${quiz.index + 1} of ${total}</p>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div class="card">
+            <p class="question-text">${escapeHtml(q.text)}</p>
+            ${answerHtml}
+          </div>
+          <div class="quiz-nav">
+            ${quiz.index > 0 ? `<button class="btn-secondary" onclick="prevQuestion()">Back</button>` : ""}
+            <button class="btn-primary" onclick="nextQuestion()">${quiz.index === total - 1 ? "Create my affirmations ✨" : "Next"}</button>
+          </div>
+          ${q.type === "text" ? `<p class="hint" style="text-align:center;margin-top:10px;">It's okay to skip &mdash; just tap Next.</p>` : ""}`;
+        return;
+      }
+
+      if (quiz.mode === "review") {
+        // Show each generated affirmation; tap to keep (✓) or discard (✕)
+        const keptCount = quiz.generated.filter(g => g.keep).length;
+        el.innerHTML = `
+          <div class="card" style="text-align:center;">
+            <h2>Your affirmations 💛</h2>
+            <p class="hint">Made from your own words. Tap any card to keep or remove it, then save.</p>
+          </div>
+          ${quiz.generated.map((g, i) => `
+            <div class="review-item ${g.keep ? "" : "discarded"}" onclick="toggleKeep(${i})">
+              <span class="mark">${g.keep ? "✅" : "✕"}</span>
+              <span class="text">${escapeHtml(g.text)}</span>
+            </div>`).join("")}
+          <button class="btn-primary" style="margin-top:10px;" ${keptCount === 0 ? "disabled" : ""}
+                  onclick="saveGenerated()">Save ${keptCount} affirmation${keptCount === 1 ? "" : "s"}</button>`;
+        return;
+      }
+    }
+
+    function startQuiz() {
+      quiz = { mode: "quiz", index: 0, answers: {}, generated: [] };
+      renderQuestions();
+    }
+
+    // Called when a multiple-choice option is tapped
+    function chooseOption(questionId, buttonEl) {
+      quiz.answers[questionId] = buttonEl.textContent;
+      renderQuestions(); // redraw so the selection is highlighted
+    }
+
+    function prevQuestion() {
+      if (quiz.index > 0) { quiz.index--; renderQuestions(); }
+    }
+
+    function nextQuestion() {
+      const q = QUESTIONS[quiz.index];
+      // choice questions need an answer; text questions may be skipped
+      if (q.type === "choice" && !quiz.answers[q.id]) {
+        showToast("Tap an answer first 🙂");
+        return;
+      }
+      if (quiz.index < QUESTIONS.length - 1) {
+        quiz.index++;
+        renderQuestions();
+        window.scrollTo(0, 0);
+      } else {
+        // Last question answered: generate the personalized list
+        const texts = generateAffirmations(quiz.answers);
+        quiz.generated = texts.map(t => ({ text: t, keep: true }));
+        quiz.mode = "review";
+        renderQuestions();
+        window.scrollTo(0, 0);
+      }
+    }
+
+    function toggleKeep(i) {
+      quiz.generated[i].keep = !quiz.generated[i].keep;
+      renderQuestions();
+    }
+
+    function saveGenerated() {
+      // Remove any previously generated affirmations (custom ones are kept),
+      // then add the newly kept ones.
+      state.affirmations = state.affirmations.filter(aff => aff.source !== "quiz");
+      for (const g of quiz.generated) {
+        if (g.keep) {
+          state.affirmations.push({
+            id: Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+            text: g.text,
+            favorite: false,
+            source: "quiz"
+          });
+        }
+      }
+      state.onboarded = true;
+      saveState();
+      quiz = { mode: "welcome", index: 0, answers: {}, generated: [] };
+      showToast("Saved! 🎉");
+      setScreen("list");
+    }
+
+    // Warn before redoing the questions
+    function confirmRedo() {
+      const ok = confirm(
+        "Redo the questions?\n\n" +
+        "A new set of affirmations will be generated, and it will REPLACE the ones " +
+        "created from your previous answers.\n\n" +
+        "Affirmations you typed in yourself are always kept."
+      );
+      if (ok) startQuiz();
+    }
+
+    /* ============================================================
+       SCREEN 2: MY AFFIRMATIONS
+       Daily affirmation, full list, add / edit / delete / favorite,
+       and an export (copy) button.
+       ============================================================ */
+
+    let editingId = null; // which affirmation is currently being edited
+
+    function renderList() {
+      const el = document.getElementById("screen-list");
+      const affs = state.affirmations;
+
+      // The "daily" pick: rotates automatically each calendar day
+      let dailyHtml = "";
+      if (affs.length > 0) {
+        const daysSince1970 = Math.floor(Date.now() / 86400000);
+        const daily = affs[daysSince1970 % affs.length];
+        dailyHtml = `
+          <div class="daily-card">
+            <div class="label">Today's affirmation</div>
+            <div class="text">${escapeHtml(daily.text)}</div>
+          </div>`;
+      }
+
+      // Each saved affirmation, with heart / edit / delete buttons
+      let itemsHtml;
+      if (affs.length === 0) {
+        itemsHtml = `<p class="empty-note">No affirmations yet.<br>
+          Answer the questions on the 📝 tab, or add your own below. 💛</p>`;
+      } else {
+        itemsHtml = affs.map(aff => {
+          if (aff.id === editingId) {
+            // Edit mode: a text box with Save / Cancel
+            return `
+              <div class="card edit-box">
+                <textarea id="edit-text">${escapeHtml(aff.text)}</textarea>
+                <div class="edit-actions">
+                  <button class="btn-primary" onclick="saveEdit('${aff.id}')">Save</button>
+                  <button class="btn-secondary" onclick="cancelEdit()">Cancel</button>
+                </div>
+              </div>`;
+          }
+          return `
+            <div class="aff-item">
+              <span class="text">${escapeHtml(aff.text)}</span>
+              <button class="icon-btn ${aff.favorite ? "" : "heart-off"}" title="Favorite"
+                      onclick="toggleFavorite('${aff.id}')">❤️</button>
+              <button class="icon-btn" title="Edit" onclick="startEdit('${aff.id}')">✏️</button>
+              <button class="icon-btn" title="Delete" onclick="deleteAffirmation('${aff.id}')">🗑️</button>
+            </div>`;
+        }).join("");
+      }
+
+      el.innerHTML = `
+        ${dailyHtml}
+        ${itemsHtml}
+        <div class="card">
+          <h2 style="font-size:18px;">Add your own</h2>
+          <div class="add-row">
+            <input type="text" id="new-aff" placeholder="I am..." maxlength="300">
+            <button onclick="addAffirmation()" title="Add">+</button>
+          </div>
+        </div>
+        <button class="btn-secondary" onclick="exportAffirmations()">📋 Copy all to clipboard (backup)</button>`;
+    }
+
+    function addAffirmation() {
+      const input = document.getElementById("new-aff");
+      const text = input.value.trim();
+      if (!text) { showToast("Type an affirmation first 🙂"); return; }
+      state.affirmations.push({
+        id: Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        text: text,
+        favorite: false,
+        source: "custom"
+      });
+      saveState();
+      renderList();
+      showToast("Added ✨");
+    }
+
+    function toggleFavorite(id) {
+      const aff = state.affirmations.find(x => x.id === id);
+      if (aff) { aff.favorite = !aff.favorite; saveState(); renderList(); }
+    }
+
+    function startEdit(id) {
+      editingId = id;
+      renderList();
+      const box = document.getElementById("edit-text");
+      if (box) box.focus();
+    }
+
+    function saveEdit(id) {
+      const box = document.getElementById("edit-text");
+      const text = box.value.trim();
+      if (!text) { showToast("An affirmation can't be empty"); return; }
+      const aff = state.affirmations.find(x => x.id === id);
+      if (aff) aff.text = text;
+      editingId = null;
+      saveState();
+      renderList();
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      renderList();
+    }
+
+    function deleteAffirmation(id) {
+      if (!confirm("Delete this affirmation?")) return;
+      state.affirmations = state.affirmations.filter(x => x.id !== id);
+      saveState();
+      renderList();
+    }
+
+    // Copy all affirmations to the clipboard as plain text (for backup)
+    function exportAffirmations() {
+      if (state.affirmations.length === 0) { showToast("Nothing to copy yet"); return; }
+      const text = state.affirmations.map(a => (a.favorite ? "❤️ " : "") + a.text).join("\n");
+      // Modern way first; falls back to an older method if needed
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("Copied! Paste into Notes to back up 📋"))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      // Older copy method: put text in a hidden box, select it, copy it
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied! Paste into Notes to back up 📋");
+      } catch (e) {
+        showToast("Couldn't copy automatically, sorry");
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* ============================================================
+       SCREEN 3: LISTEN (text-to-speech)
+       Uses the browser's built-in speechSynthesis - no internet
+       needed. On iPhone, speech must start from a button tap,
+       which is exactly what the Play button does.
+       ============================================================ */
+
+    const speechSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+
+    // The player's settings (mode, loop, pause length, speed, voice)
+    const listenOpts = { mode: "all", loop: false, gap: 2, rate: 0.9, voiceName: "" };
+
+    // The player's current situation
+    const player = {
+      list: [],        // affirmations queued up to be spoken
+      index: 0,        // which one we're on
+      status: "stopped", // "stopped", "playing" or "paused"
+      inGap: false,    // true while silently waiting between affirmations
+      gapTimer: null,  // the timer for that silent pause
+      current: null    // the utterance currently being spoken
+    };
+
+    function renderListen() {
+      const el = document.getElementById("screen-listen");
+
+      // Friendly message if this browser has no speech feature
+      if (!speechSupported) {
+        el.innerHTML = `
+          <div class="card" style="text-align:center; padding:34px 24px;">
+            <h2>Speech not available 😔</h2>
+            <p>This browser doesn't support text-to-speech.
+            Try opening this file in Safari (iPhone) or Chrome (Android) instead.</p>
+          </div>`;
+        return;
+      }
+
+      // Build the voice dropdown from voices the phone has installed
+      const voices = speechSynthesis.getVoices();
+      const voiceOptions = voices.map(v =>
+        `<option value="${escapeHtml(v.name)}" ${v.name === listenOpts.voiceName ? "selected" : ""}>
+          ${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join("");
+
+      const isPlaying = player.status === "playing";
+      const currentText = (player.status !== "stopped" && player.list[player.index])
+        ? player.list[player.index].text
+        : "Tap Play to hear your affirmations 🌸";
+
+      el.innerHTML = `
+        <div class="now-playing"><div class="text" id="np-text">${escapeHtml(currentText)}</div></div>
+        <p class="play-status" id="np-status">${playStatusText()}</p>
+
+        <div class="controls">
+          <button class="play" onclick="playTapped()"><span class="big">${isPlaying ? "⏸" : "▶️"}</span>${isPlaying ? "Pause" : (player.status === "paused" ? "Resume" : "Play")}</button>
+          <button onclick="stopPlayback()"><span class="big">⏹</span>Stop</button>
+          <button onclick="nextTapped()"><span class="big">⏭</span>Next</button>
+        </div>
+
+        <div class="card">
+          <div class="option-row">
+            <label>Play</label>
+            <select onchange="listenOpts.mode = this.value">
+              <option value="all" ${listenOpts.mode === "all" ? "selected" : ""}>All affirmations</option>
+              <option value="favorites" ${listenOpts.mode === "favorites" ? "selected" : ""}>Only favorites ❤️</option>
+              <option value="shuffle" ${listenOpts.mode === "shuffle" ? "selected" : ""}>Shuffle 🔀</option>
+            </select>
+          </div>
+          <div class="option-row">
+            <label>Repeat (loop forever)</label>
+            <span class="toggle">
+              <input type="checkbox" ${listenOpts.loop ? "checked" : ""} onchange="listenOpts.loop = this.checked">
+              <span class="slider"></span>
+            </span>
+          </div>
+          <div class="option-row">
+            <label>Pause between</label>
+            <select onchange="listenOpts.gap = Number(this.value)">
+              <option value="0" ${listenOpts.gap === 0 ? "selected" : ""}>None</option>
+              <option value="2" ${listenOpts.gap === 2 ? "selected" : ""}>2 seconds</option>
+              <option value="5" ${listenOpts.gap === 5 ? "selected" : ""}>5 seconds</option>
+              <option value="10" ${listenOpts.gap === 10 ? "selected" : ""}>10 seconds</option>
+            </select>
+          </div>
+          <div class="option-row">
+            <label>Voice speed</label>
+            <select onchange="listenOpts.rate = Number(this.value)">
+              <option value="0.7" ${listenOpts.rate === 0.7 ? "selected" : ""}>Slower</option>
+              <option value="0.9" ${listenOpts.rate === 0.9 ? "selected" : ""}>Relaxed</option>
+              <option value="1" ${listenOpts.rate === 1 ? "selected" : ""}>Normal</option>
+            </select>
+          </div>
+          ${voices.length > 1 ? `
+          <div class="option-row">
+            <label>Voice</label>
+            <select onchange="listenOpts.voiceName = this.value">
+              <option value="">Default</option>
+              ${voiceOptions}
+            </select>
+          </div>` : ""}
+        </div>`;
+    }
+
+    // Small helper: text like "Playing 3 of 18"
+    function playStatusText() {
+      if (player.status === "stopped" || player.list.length === 0) return "";
+      const word = player.status === "paused" ? "Paused on" : "Playing";
+      return `${word} ${player.index + 1} of ${player.list.length}${listenOpts.loop ? " · repeating" : ""}`;
+    }
+
+    // Update just the big text and status line (avoids redrawing the
+    // whole screen, which would close open dropdowns)
+    function updateNowPlaying() {
+      const t = document.getElementById("np-text");
+      const s = document.getElementById("np-status");
+      if (t && player.list[player.index] && player.status !== "stopped") {
+        t.textContent = player.list[player.index].text;
+      } else if (t && player.status === "stopped") {
+        t.textContent = "Tap Play to hear your affirmations 🌸";
+      }
+      if (s) s.textContent = playStatusText();
+    }
+
+    // Decide which affirmations to play, based on the "Play" option
+    function buildPlaylist() {
+      let items = state.affirmations.slice();
+      if (listenOpts.mode === "favorites") items = items.filter(a => a.favorite);
+      if (listenOpts.mode === "shuffle") {
+        // Fisher-Yates shuffle: mixes the list fairly
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+      }
+      return items;
+    }
+
+    // The Play/Pause button (one button does both jobs)
+    function playTapped() {
+      if (player.status === "playing") { pausePlayback(); return; }
+
+      if (player.status === "paused") {
+        // Resume where we left off
+        player.status = "playing";
+        if (player.inGap) {
+          advance(); // we were in the silent pause, so just move on
+        } else {
+          speechSynthesis.resume();
+        }
+        renderListen();
+        return;
+      }
+
+      // Starting fresh
+      player.list = buildPlaylist();
+      if (player.list.length === 0) {
+        showToast(listenOpts.mode === "favorites"
+          ? "No favorites yet - tap a ❤️ first"
+          : "No affirmations to play yet");
+        return;
+      }
+      player.index = 0;
+      player.status = "playing";
+      speakCurrent();
+      renderListen();
+    }
+
+    // Speak the affirmation at the current position
+    function speakCurrent() {
+      player.inGap = false;
+      const item = player.list[player.index];
+      const utter = new SpeechSynthesisUtterance(item.text);
+      utter.rate = listenOpts.rate;
+      utter.pitch = 1;
+
+      // Use the chosen voice, if one was picked
+      if (listenOpts.voiceName) {
+        const v = speechSynthesis.getVoices().find(v => v.name === listenOpts.voiceName);
+        if (v) utter.voice = v;
+      }
+
+      // When this affirmation finishes, wait the chosen pause, then continue.
+      // We check "player.current === utter" so old, cancelled speech
+      // can't accidentally skip us forward.
+      utter.onend = () => {
+        if (player.current !== utter || player.status !== "playing") return;
+        player.inGap = true;
+        player.gapTimer = setTimeout(advance, listenOpts.gap * 1000);
+      };
+      utter.onerror = utter.onend; // treat errors like the end of speech
+
+      player.current = utter;
+      speechSynthesis.cancel(); // clear anything left over
+      speechSynthesis.speak(utter);
+      updateNowPlaying();
+    }
+
+    // Move to the next affirmation (looping back if Repeat is on)
+    function advance() {
+      clearTimeout(player.gapTimer);
+      player.index++;
+      if (player.index >= player.list.length) {
+        if (listenOpts.loop) {
+          player.list = buildPlaylist(); // reshuffles if shuffle mode is on
+          player.index = 0;
+        } else {
+          stopPlayback();
+          showToast("All done 🌙");
+          return;
+        }
+      }
+      speakCurrent();
+    }
+
+    function pausePlayback() {
+      if (player.status !== "playing") return;
+      player.status = "paused";
+      if (player.inGap) {
+        clearTimeout(player.gapTimer); // freeze during the silent pause
+      } else {
+        speechSynthesis.pause();
+      }
+      renderListen();
+    }
+
+    function stopPlayback() {
+      player.status = "stopped";
+      player.current = null;   // detach so onend does nothing
+      player.inGap = false;
+      clearTimeout(player.gapTimer);
+      if (speechSupported) speechSynthesis.cancel();
+      renderListen();
+    }
+
+    function nextTapped() {
+      if (player.status === "stopped") return;
+      clearTimeout(player.gapTimer);
+      player.current = null;   // detach the current speech
+      speechSynthesis.cancel();
+      player.status = "playing";
+      advance();
+      renderListen();
+    }
+
+    // Some phones load their voice list a moment after the page opens;
+    // refresh the voice dropdown when that happens
+    if (speechSupported) {
+      speechSynthesis.onvoiceschanged = () => {
+        if (currentScreen === "listen" && player.status === "stopped") renderListen();
+      };
+    }
+
+    // If you leave the page while it's speaking, stop cleanly
+    window.addEventListener("pagehide", () => { if (speechSupported) speechSynthesis.cancel(); });
+
+    /* ============================================================
+       START THE APP
+       Show the storage warning if needed, then open the right
+       screen: Questions the first time, My Affirmations after that.
+       ============================================================ */
+
+    if (!storageWorks) {
+      document.getElementById("storage-warning").style.display = "block";
+    }
+    setScreen(state.onboarded ? "list" : "questions");
+  </script>
+</body>
+</html>
